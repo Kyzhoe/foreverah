@@ -30,7 +30,17 @@ jobs:
         with:
           node-version: 22
 
+      # The last snapshot's listings, kept between runs to estimate what sold.
+      # They live in the Actions cache, not the repository.
+      - name: Restore last listings
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/listings.json.gz
+          key: listings-${{ github.run_id }}
+          restore-keys: listings-
+
       - name: Download prices
+        id: update
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
@@ -38,6 +48,13 @@ jobs:
           FAH_RULESET: '1'
           FAH_HOUSES: '113'
         run: node fetch-prices.mjs update
+
+      - name: Keep listings for the next run
+        if: steps.update.outputs.listings == 'saved'
+        uses: actions/cache/save@v4
+        with:
+          path: cache/listings.json.gz
+          key: listings-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Look up new item names
         env:
